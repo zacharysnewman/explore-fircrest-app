@@ -1,0 +1,57 @@
+body {
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.mono {
+  font-family: 'Space Mono', monospace;
+}
+
+/* Custom Map Container Styling */
+#map {
+  height: 100%;
+  width: 100%;
+  background: #0f172a;
+}
+
+/* Hide Leaflet Default Zoom Controls (we will make customized styled buttons) */
+.leaflet-control-zoom {
+  display: none !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.8) !important;
+  color: #94a3b8 !important;
+}
+
+.leaflet-control-attribution a {
+  color: #38bdf8 !important;
+}
+
+/* Pulse Animation for Player Marker */
+.player-pulse {
+  position: relative;
+}
+
+.player-pulse::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #10b981;
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+  opacity: 0;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}

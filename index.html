@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Fircrest Fog of War Explorer</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Turf.js for Geospatial Calculations -->
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="h-full flex flex-col overflow-hidden select-none">
+
+  <!-- Header / Navigation Bar -->
+  <header class="bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between z-10 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="bg-emerald-500 text-slate-950 p-2 rounded-lg font-bold flex items-center justify-center">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+          FIRCREST <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono">FOG OF WAR</span>
+        </h1>
+        <p class="text-xs text-slate-400">Map &amp; Exploration Tracker Pro</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <!-- Explore Stats Indicator -->
+      <div class="bg-slate-950/60 border border-slate-800 px-3 py-1.5 rounded-lg flex items-center gap-3">
+        <div class="text-right">
+          <div class="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Explored</div>
+          <div class="text-sm font-bold text-emerald-400 mono" id="explored-percentage">0.00%</div>
+        </div>
+        <div class="w-16 bg-slate-800 h-2.5 rounded-full overflow-hidden">
+          <div id="explored-progress-bar" class="bg-emerald-400 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+    <!-- Sidebar / Dashboards -->
+    <aside class="w-full md:w-80 bg-slate-900 border-t md:border-t-0 md:border-r border-slate-800 flex flex-col order-2 md:order-1 shrink-0 z-10">
+
+      <!-- Mobile Toggle Handle -->
+      <div class="md:hidden flex justify-center items-center pt-3 pb-2 cursor-pointer touch-none bg-slate-900" onclick="toggleMobilePane()">
+        <div class="w-12 h-1.5 bg-slate-700 rounded-full"></div>
+      </div>
+
+      <!-- Tab Navigation -->
+      <div class="flex border-b border-slate-800 bg-slate-950 sticky top-0 z-20 shrink-0">
+        <button id="tab-nav" onclick="switchTab('nav')" class="flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-emerald-500 text-emerald-400 flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+          Simulator
+        </button>
+        <button id="tab-poi" onclick="switchTab('poi')" class="flex-1 py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          POIs &amp; Routes
+        </button>
+      </div>
+
+      <!-- Collapsible Mobile Wrapper -->
+      <div id="mobile-pane-collapser" class="flex flex-col h-[45vh] md:h-auto md:flex-1 overflow-hidden transition-[height] duration-300 ease-in-out">
+
+        <!-- Tab Content: Simulator (Default) -->
+        <div id="panel-nav" class="p-4 flex-1 flex flex-col gap-4 overflow-y-auto pb-8 md:pb-4">
+
+          <!-- Simulation controls -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col gap-3">
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Move the simulated device within Fircrest limits using your keyboard <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px]">Arrow Keys</kbd> or the directional controller below.
+            </p>
+
+            <!-- Controller D-Pad -->
+            <div class="flex flex-col items-center justify-center py-2 relative">
+              <!-- Center Point / Compass style -->
+              <div class="grid grid-cols-3 gap-1.5 w-36 h-36">
+                <div></div>
+                <button onclick="simulateMove('UP')" class="bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 rounded-lg flex items-center justify-center text-white p-2 transition">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+                </button>
+                <div></div>
+
+                <button onclick="simulateMove('LEFT')" class="bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 rounded-lg flex items-center justify-center text-white p-2 transition">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <div class="bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-center text-slate-500 text-xs font-bold mono">
+                  GPS
+                </div>
+                <button onclick="simulateMove('RIGHT')" class="bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 rounded-lg flex items-center justify-center text-white p-2 transition">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+
+                <div></div>
+                <button onclick="simulateMove('DOWN')" class="bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 rounded-lg flex items-center justify-center text-white p-2 transition">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div></div>
+              </div>
+            </div>
+
+            <!-- Speed controller -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-semibold">
+                <span class="text-slate-400">Movement Step Size</span>
+                <span class="text-emerald-400 mono" id="step-value">Medium</span>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="setStep('LOW')" id="btn-step-low" class="flex-1 py-1 text-[10px] rounded bg-slate-800 text-slate-400 hover:text-white font-mono uppercase tracking-wider">Fine</button>
+                <button onclick="setStep('MED')" id="btn-step-med" class="flex-1 py-1 text-[10px] rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-mono uppercase tracking-wider">Medium</button>
+                <button onclick="setStep('HIGH')" id="btn-step-high" class="flex-1 py-1 text-[10px] rounded bg-slate-800 text-slate-400 hover:text-white font-mono uppercase tracking-wider">Sprint</button>
+              </div>
+            </div>
+
+            <!-- Teleport Preset Locations -->
+            <div class="space-y-1.5 mt-2 border-t border-slate-800 pt-3">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Fast Teleport Presets</span>
+              <div class="grid grid-cols-2 gap-1.5 text-xs">
+                <button onclick="teleportTo(47.222, -122.490)" class="bg-slate-900 border border-slate-800 hover:bg-slate-800 py-1.5 rounded text-left px-2 truncate flex items-center gap-1.5 text-slate-300">
+                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span> Town Center
+                </button>
+                <button onclick="teleportTo(47.214, -122.483)" class="bg-slate-900 border border-slate-800 hover:bg-slate-800 py-1.5 rounded text-left px-2 truncate flex items-center gap-1.5 text-slate-300">
+                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span> Masko Park
+                </button>
+                <button onclick="teleportTo(47.229, -122.492)" class="bg-slate-900 border border-slate-800 hover:bg-slate-800 py-1.5 rounded text-left px-2 truncate flex items-center gap-1.5 text-slate-300">
+                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span> Fircrest Golf
+                </button>
+                <button onclick="teleportTo(47.220, -122.502)" class="bg-slate-900 border border-slate-800 hover:bg-slate-800 py-1.5 rounded text-left px-2 truncate flex items-center gap-1.5 text-slate-300">
+                  <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0"></span> Whittier Park
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fog of War Utilities -->
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 flex flex-col gap-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Map Utilities</span>
+            <div class="flex flex-col gap-2">
+              <button onclick="resetFogOfWar()" class="w-full bg-rose-500/15 hover:bg-rose-500/20 active:bg-rose-500/30 text-rose-400 border border-rose-500/25 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                Reset Fog / Discoveries
+              </button>
+              <button onclick="revealAllFog()" class="w-full bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                Reveal Map (Reveal Cheat)
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Tab Content: POIs & Routes -->
+        <div id="panel-poi" class="p-4 flex-1 flex flex-col gap-4 hidden overflow-y-auto pb-8 md:pb-4">
+
+          <!-- Toggle Control Mode -->
+          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2">Editor Tools</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-mode-poi" onclick="setMode('poi')" class="flex items-center justify-center gap-1.5 py-2 px-1 rounded-lg text-xs font-bold transition bg-cyan-500/20 text-cyan-400 border border-cyan-500/40">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>
+                Add POI
+              </button>
+              <button id="btn-mode-route" onclick="setMode('route')" class="flex items-center justify-center gap-1.5 py-2 px-1 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                Draw Route
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-2 text-center" id="mode-instruction">
+              Double click / tap holding anywhere on the map inside discovered areas to drop custom points.
+            </p>
+          </div>
+
+          <!-- Custom Points List -->
+          <div class="space-y-2 flex-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">My Custom Maps</span>
+              <span class="text-[11px] text-slate-500 mono" id="poi-count">0 items</span>
+            </div>
+
+            <div id="pois-container" class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+              <!-- Dynamic elements will insert here -->
+              <div class="text-slate-500 text-xs text-center py-4 bg-slate-950/20 rounded-lg border border-dashed border-slate-800">
+                No custom points or routes created yet. Double-click the map to add one!
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Route Info (Displays during drawing) -->
+          <div id="route-panel" class="hidden bg-slate-950/80 border border-emerald-500/30 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Drawing Custom Route
+              </span>
+              <button onclick="clearCurrentRoute()" class="text-[10px] text-rose-400 hover:underline">Cancel</button>
+            </div>
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Points: <b id="route-points-count" class="text-slate-200">0</b></span>
+              <span>Total Dist: <b id="route-distance" class="text-slate-200 mono">0.00 km</b></span>
+            </div>
+            <button onclick="saveActiveRoute()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-1.5 rounded text-xs transition">
+              Save Route
+            </button>
+          </div>
+
+        </div>
+
+      </div> <!-- End mobile-pane-collapser -->
+
+    </aside>
+
+    <!-- Map Canvas Window -->
+    <div class="flex-1 w-full min-h-0 relative flex flex-col order-1 md:order-2 z-0">
+      <!-- Leaflet map -->
+      <div id="map" class="absolute inset-0 z-0"></div>
+
+      <!-- Live Notification Banner -->
+      <div id="toast" class="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] bg-slate-900/95 border-2 border-emerald-500/80 text-white px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform scale-0 pointer-events-none max-w-sm w-11/12">
+        <div class="bg-emerald-500 text-slate-950 p-1.5 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wide">Discovery Unlocked!</h4>
+          <p class="text-xs text-slate-200 mt-0.5" id="toast-message">You discovered a secret landmark!</p>
+        </div>
+      </div>
+
+      <!-- On-Map Floating UI Controls -->
+      <div class="absolute top-4 right-4 z-[500] flex flex-col gap-2">
+        <!-- Map Scale/Zoom buttons styled beautifully -->
+        <div class="flex flex-col bg-slate-900 border border-slate-800 rounded-lg shadow-xl overflow-hidden">
+          <button onclick="mapZoomIn()" class="p-2.5 text-slate-300 hover:text-white hover:bg-slate-800 active:bg-slate-700 transition border-b border-slate-800">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          </button>
+          <button onclick="mapZoomOut()" class="p-2.5 text-slate-300 hover:text-white hover:bg-slate-800 active:bg-slate-700 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+          </button>
+        </div>
+
+        <!-- Custom Layers / Fog Control -->
+        <button onclick="toggleFogLayer()" id="btn-fog-toggle" class="p-2.5 bg-slate-900 text-emerald-400 border border-slate-800 rounded-lg shadow-xl hover:bg-slate-800 transition flex items-center justify-center" title="Toggle Fog Layer Visibility">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+        </button>
+
+        <!-- Toggle Simulated Track Tail -->
+        <button onclick="toggleTrack()" id="btn-track-toggle" class="p-2.5 bg-slate-900 text-slate-300 border border-slate-800 rounded-lg shadow-xl hover:bg-slate-800 transition flex items-center justify-center" title="Toggle Track Path Line">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z"/></svg>
+        </button>
+      </div>
+
+      <!-- Quick Instruction Banner -->
+      <div id="how-to-play-banner" class="absolute bottom-4 left-4 right-4 md:right-auto md:w-80 z-[500] bg-slate-900/90 backdrop-blur-md border border-slate-800 rounded-xl p-3 shadow-xl pr-8 transition-opacity duration-300">
+        <button onclick="hideHowToPlay()" class="absolute top-2.5 right-2.5 text-slate-400 hover:text-white p-1 bg-slate-800/50 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <div class="flex items-start gap-3">
+          <div class="mt-0.5 text-cyan-400">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div class="text-xs">
+            <h5 class="font-bold text-slate-200">How to Play/Explore</h5>
+            <p class="text-slate-400 mt-0.5 leading-relaxed">
+              We simulation-locked coordinates inside <b class="text-cyan-400">Fircrest, WA</b>. Walk using the D-Pad controller or your computer keyboard arrows. Cross sector grid boxes to reveal parts of the hidden map!
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Modal for Creating POI / Saving Location -->
+  <div id="poi-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-[9999] opacity-0 pointer-events-none transition-all duration-200">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm shadow-2xl p-6 transform scale-95 transition-all duration-200">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="bg-cyan-500/10 text-cyan-400 p-2 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>
+        </div>
+        <h3 class="text-md font-bold text-white">Create Custom POI</h3>
+      </div>
+      <form id="poi-form" onsubmit="submitPOI(event)" class="space-y-4">
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-400">Point of Interest Name</label>
+          <input id="modal-poi-name" type="text" placeholder="e.g., Cool Viewpoint, Secret Bench" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-400">Map Type / Tag</label>
+          <select id="modal-poi-tag" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+            <option value="scenic">Scenic Lookout 🏔️</option>
+            <option value="recreation">Active Recreation 🏃‍♂️</option>
+            <option value="favorite">My Personal Spot ⭐</option>
+            <option value="landmark">Local Landmark 🏢</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-500 mono pt-1">
+          <div>Lat: <span id="modal-poi-lat">47.22</span></div>
+          <div>Lng: <span id="modal-poi-lng">-122.49</span></div>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button type="button" onclick="closePoiModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-lg text-xs font-bold transition">
+            Cancel
+          </button>
+          <button type="submit" class="flex-1 bg-cyan-500 hover:bg-cyan-600 text-slate-950 py-2 rounded-lg text-xs font-bold transition">
+            Save Marker
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Application Logic -->
+  <script src="js/app.js"></script>
+</body>
+</html>
